@@ -1,0 +1,11 @@
+node_modules/
+client/dist/
+server/data/
+server/prisma/data/
+server/backups/
+*.db
+*.db-journal
+.env
+.env.*
+!.env.example
+.claude/

@@ -1,0 +1,24 @@
+{
+  "id": "/m",
+  "name": "Nizem ER — متابعة المحل",
+  "short_name": "Nizem ER",
+  "description": "متابعة مبيعات وأرباح وخزنة ومخزون المحل من الموبايل",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/m",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F0FDF9",
+  "theme_color": "#064E3B",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "التقارير", "url": "/m/reports", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
+    { "name": "النواقص", "url": "/m/stock", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

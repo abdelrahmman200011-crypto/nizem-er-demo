@@ -1,0 +1,15 @@
+{
+  "name": "nizem-er-demo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Nizem ER (Demo) — Arabic shop-management system: POS, inventory, purchasing, customers, cashbox and reports",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "build": "npm --prefix client run build",
+    "demo": "npm run build && node scripts/demo.mjs",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev"
+  },
+  "author": "Abdulrahman Tamer",
+  "license": "UNLICENSED"
+}

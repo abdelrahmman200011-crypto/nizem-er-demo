@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!-- Nizem ER — Basket N. Colors: Mint #34D399 · Emerald #059669 · Forest #064E3B · White #F0FDF9 -->
+  <defs>
+    <linearGradient id="nzHandle" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#047857" />
+      <stop offset="0.5" stop-color="#059669" />
+      <stop offset="1" stop-color="#064E3B" />
+    </linearGradient>
+    <linearGradient id="nzRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A7F3D0" />
+      <stop offset="0.45" stop-color="#34D399" />
+      <stop offset="1" stop-color="#10B981" />
+    </linearGradient>
+    <linearGradient id="nzBody" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34D399" />
+      <stop offset="0.35" stop-color="#10B981" />
+      <stop offset="0.75" stop-color="#059669" />
+      <stop offset="1" stop-color="#065F46" />
+    </linearGradient>
+    <linearGradient id="nzBodySide" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#064E3B" stop-opacity="0.28" />
+      <stop offset="0.18" stop-color="#064E3B" stop-opacity="0" />
+      <stop offset="0.82" stop-color="#064E3B" stop-opacity="0" />
+      <stop offset="1" stop-color="#064E3B" stop-opacity="0.32" />
+    </linearGradient>
+    <radialGradient id="nzBubble" cx="0.36" cy="0.32" r="0.75">
+      <stop offset="0" stop-color="#F0FDF9" />
+      <stop offset="0.28" stop-color="#A7F3D0" />
+      <stop offset="0.7" stop-color="#34D399" />
+      <stop offset="1" stop-color="#059669" />
+    </radialGradient>
+    <radialGradient id="nzShadow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#064E3B" stop-opacity="0.45" />
+      <stop offset="1" stop-color="#064E3B" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- ظل الأرضية -->
+  <ellipse cx="256" cy="462" rx="168" ry="20" fill="url(#nzShadow)" />
+
+  <!-- المقبض -->
+  <path d="M148 238 C148 112 364 112 364 238" fill="none" stroke="url(#nzHandle)" stroke-width="34" stroke-linecap="round" />
+  <path d="M148 238 C148 112 364 112 364 238" fill="none" stroke="#34D399" stroke-width="11" stroke-linecap="round" opacity="0.9" />
+
+  <!-- الفقاعات -->
+  <circle cx="318" cy="156" r="50" fill="url(#nzBubble)" />
+  <ellipse cx="301" cy="137" rx="16" ry="10" fill="#FFFFFF" opacity="0.75" transform="rotate(-30 301 137)" />
+  <circle cx="400" cy="100" r="21" fill="url(#nzBubble)" />
+  <circle cx="394" cy="94" r="5" fill="#FFFFFF" opacity="0.8" />
+  <circle cx="424" cy="168" r="11" fill="url(#nzBubble)" />
+
+  <!-- جسم السلة -->
+  <path d="M104 262 L408 262 L381 418 Q376 450 344 450 L168 450 Q136 450 131 418 Z" fill="url(#nzBody)" />
+  <path d="M104 262 L408 262 L381 418 Q376 450 344 450 L168 450 Q136 450 131 418 Z" fill="url(#nzBodySide)" />
+  <rect x="112" y="262" width="288" height="16" fill="#064E3B" opacity="0.22" />
+
+  <!-- الحافة -->
+  <rect x="80" y="216" width="352" height="56" rx="28" fill="url(#nzRim)" />
+  <rect x="108" y="228" width="296" height="9" rx="4.5" fill="#F0FDF9" opacity="0.85" />
+
+  <!-- فتحات جانبية -->
+  <rect x="150" y="302" width="20" height="92" rx="10" fill="#064E3B" opacity="0.5" />
+  <rect x="342" y="302" width="20" height="92" rx="10" fill="#064E3B" opacity="0.5" />
+
+  <!-- حرف N -->
+  <path d="M214 398 L214 316 L298 402 L298 322" fill="none" stroke="#F0FDF9" stroke-width="32" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="214" cy="404" r="20" fill="#F0FDF9" />
+  <circle cx="214" cy="404" r="9" fill="#059669" />
+  <circle cx="298" cy="316" r="20" fill="#F0FDF9" />
+  <circle cx="298" cy="316" r="9" fill="#059669" />
+</svg>

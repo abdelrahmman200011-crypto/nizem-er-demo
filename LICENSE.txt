@@ -1,0 +1,9 @@
+Nizem ER — Demo
+© 2026 Nizem ER. All rights reserved. جميع الحقوق محفوظة.
+
+This repository is published for demonstration and portfolio purposes only.
+The source code may be viewed and run locally for evaluation, but it may not be
+copied, sold, rented, distributed, modified or reused, in whole or in part,
+without prior written permission from Nizem ER.
+
+Design & development: Abdulrahman Tamer (عبدالرحمن تامر) — Software Solutions Developer

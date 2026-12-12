@@ -1,0 +1,757 @@
+// Nizem ER — مخطط قاعدة البيانات
+// محليًا: SQLite. للتشغيل السحابي على PostgreSQL غيّر provider إلى "postgresql"
+// وضع رابط الاتصال في DATABASE_URL ثم شغّل: npx prisma migrate deploy (أو db push)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ───────────── المستخدمون والصلاحيات ─────────────
+
+model Role {
+  id          Int              @id @default(autoincrement())
+  name        String           @unique // owner | employee
+  displayName String
+  users       User[]
+  permissions RolePermission[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  key         String           @unique
+  description String
+  group       String
+  roles       RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  name         String
+  username     String     @unique
+  passwordHash String
+  roleId       Int
+  role         Role       @relation(fields: [roleId], references: [id])
+  isActive     Boolean    @default(true)
+  discountLimitPercent Float @default(0) // أقصى خصم مسموح للمستخدم (يُتجاهل للمالك)
+  mustChangePassword   Boolean @default(true)
+  seenTips     String? // JSON: الشروحات اللي المستخدم قفلها («فهمت») — عشان ما تظهرش تاني على أي جهاز
+  lastLoginAt  DateTime?
+  createdAt    DateTime   @default(now())
+  sales        Sale[]
+  auditLogs    AuditLog[]
+  sessions     UserSession[]
+
+  @@map("users")
+}
+
+// جلسات الدخول لكل جهاز — لعرض الأجهزة المسجّلة وإنهاء أي جلسة عن بعد
+model UserSession {
+  id         String    @id // معرّف عشوائي داخل رمز الجلسة
+  userId     Int
+  user       User      @relation(fields: [userId], references: [id])
+  deviceName String
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  revokedBy  Int?
+
+  @@index([userId])
+  @@map("user_sessions")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   Int?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model ApprovalRequest {
+  id          Int       @id @default(autoincrement())
+  type        String // CANCEL_SALE
+  entityType  String
+  entityId    Int
+  reason      String
+  status      String    @default("PENDING") // PENDING | APPROVED | REJECTED
+  requestedBy Int
+  decidedBy   Int?
+  decidedAt   DateTime?
+  decisionNote String?
+  createdAt   DateTime  @default(now())
+
+  @@map("approval_requests")
+}
+
+// ───────────── المنتجات والمخزون ─────────────
+
+model Category {
+  id       Int        @id @default(autoincrement())
+  name     String
+  color    String? // لون التصنيف في الكاشير (#RRGGBB) — اختياري
+  parentId Int?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+  products Product[]
+
+  @@map("categories")
+}
+
+model Unit {
+  id           Int           @id @default(autoincrement())
+  name         String        @unique
+  products     Product[]
+  productUnits ProductUnit[]
+
+  @@map("units")
+}
+
+model ProductUnit {
+  id               Int     @id @default(autoincrement())
+  productId        Int
+  unitId           Int
+  conversionFactor Float   @default(1)
+  product          Product @relation(fields: [productId], references: [id])
+  unit             Unit    @relation(fields: [unitId], references: [id])
+
+  @@map("product_units")
+}
+
+model Product {
+  id            Int       @id @default(autoincrement())
+  name          String
+  sku           String    @unique
+  barcode       String?   @unique
+  categoryId    Int?
+  category      Category? @relation(fields: [categoryId], references: [id])
+  unitId        Int?
+  unit          Unit?     @relation(fields: [unitId], references: [id])
+  purchasePrice Float     @default(0) // آخر سعر شراء
+  avgCost       Float     @default(0) // متوسط التكلفة المرجح المتحرك
+  sellingPrice  Float
+  wholesalePrice Float? // سعر الجملة للقطعة — لزباين الجملة فقط (فارغ = نفس سعر البيع)     @default(0)
+  stockQty      Float     @default(0) // الإجمالي = المحل + المخزن؛ المرجع الحقيقي هو stock_movements
+  shopQty       Float     @default(0) // رصيد المحل بالقطعة
+  minStock      Float     @default(0) // الحد الأدنى للمحل (بالقطعة)
+  warehouseMinPacks Float @default(0) // الحد الأدنى للمخزن (بالكراتين) — 0 = بدون تنبيه
+  expiryDate    DateTime?
+  isActive      Boolean   @default(true)
+  notes         String?
+  imagePath     String? // اسم ملف الصورة داخل مجلد صور المنتجات (مسار نسبي فقط) — اختياري
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  productUnits   ProductUnit[]
+  movements      StockMovement[]
+  saleItems      SaleItem[]
+  purchaseItems  PurchaseItem[]
+  supplierPrices SupplierProductPrice[]
+  adjustments    StockAdjustment[]
+  countItems     StockCountItem[]
+  extraBarcodes  ProductBarcode[]
+  packages       ProductPackage[]
+  warehouseStock WarehouseStock[]
+
+  @@index([name])
+  @@map("products")
+}
+
+// عبوات المنتج (كرتونة / بلاتة / شوال…): عدد القطع فيها، والمورد إن كان الحجم يختلف حسب المورد
+model ProductPackage {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id])
+  name       String
+  pieces     Float
+  supplierId Int?
+  barcode    String?  @unique
+  sellPrice  Float? // فارغ = عدد القطع × سعر القطعة
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  @@index([productId])
+  @@map("product_packages")
+}
+
+// رصيد المخزن: كراتين مقفولة، لكل حجم كرتونة على حدة
+model WarehouseStock {
+  id        Int     @id @default(autoincrement())
+  productId Int
+  product   Product @relation(fields: [productId], references: [id])
+  packSize  Float
+  packs     Float   @default(0)
+
+  @@unique([productId, packSize])
+  @@map("warehouse_stock")
+}
+
+// باركودات إضافية لنفس المنتج (مثلًا عبوة جديدة من المصنع) — الباركود الأساسي يبقى في products.barcode
+model ProductBarcode {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id])
+  code      String   @unique
+  createdBy Int?
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+  @@map("product_barcodes")
+}
+
+model StockMovement {
+  id            Int      @id @default(autoincrement())
+  productId     Int
+  product       Product  @relation(fields: [productId], references: [id])
+  movementType  String // OPENING | PURCHASE | PURCHASE_RETURN | SALE | SALE_RETURN | SALE_CANCEL | ADJUSTMENT | COUNT
+  quantity      Float // موجب = وارد، سالب = منصرف (بالقطعة)
+  location      String   @default("SHOP") // SHOP | WAREHOUSE
+  packSize      Float? // للمخزن: حجم الكرتونة
+  packs         Float? // للمخزن: عدد الكراتين (موجب/سالب مثل quantity)
+  unitCost      Float
+  balanceAfter  Float
+  avgCostAfter  Float
+  referenceType String?
+  referenceId   Int?
+  userId        Int?
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([productId, createdAt])
+  @@map("stock_movements")
+}
+
+model StockAdjustment {
+  id        Int      @id @default(autoincrement())
+  productId Int
+  product   Product  @relation(fields: [productId], references: [id])
+  quantity  Float
+  reason    String
+  userId    Int
+  createdAt DateTime @default(now())
+
+  @@map("stock_adjustments")
+}
+
+model StockCount {
+  id         Int              @id @default(autoincrement())
+  countDate  DateTime         @default(now())
+  status     String           @default("DRAFT") // DRAFT | SUBMITTED | APPROVED | CANCELLED
+  notes      String?
+  createdBy  Int
+  approvedBy Int?
+  approvedAt DateTime?
+  submittedBy Int? // من أنهى العدّ وأرسله للاعتماد
+  submittedAt DateTime?
+  location   String           @default("SHOP") // SHOP (بالقطعة) | WAREHOUSE (بالكراتين)
+  items      StockCountItem[]
+
+  @@map("stock_counts")
+}
+
+model StockCountItem {
+  id           Int        @id @default(autoincrement())
+  stockCountId Int
+  stockCount   StockCount @relation(fields: [stockCountId], references: [id], onDelete: Cascade)
+  productId    Int
+  product      Product    @relation(fields: [productId], references: [id])
+  systemQty    Float // رصيد النظام لحظة عدّ الصنف (الفرق يُحسب مقابله) — للمخزن: بالكراتين
+  packSize     Float? // جرد المخزن: حجم الكرتونة
+  actualQty    Float?
+  countedBy    Int?
+  countedAt    DateTime?
+
+  @@map("stock_count_items")
+}
+
+// ───────────── المبيعات ─────────────
+
+model Sale {
+  id            Int       @id @default(autoincrement())
+  invoiceNumber String    @unique
+  clientRef     String?   @unique // لمنع تكرار الفاتورة عند إعادة الإرسال
+  customerId    Int?
+  customer      Customer? @relation(fields: [customerId], references: [id])
+  userId        Int
+  user          User      @relation(fields: [userId], references: [id])
+  subtotal      Float
+  discount      Float     @default(0)
+  taxRate       Float     @default(0)
+  tax           Float     @default(0)
+  total         Float
+  paid          Float     @default(0)
+  due           Float     @default(0)
+  costTotal     Float     @default(0)
+  status        String    @default("COMPLETED") // COMPLETED | CANCELLED
+  cancelReason  String?
+  cancelledBy   Int?
+  cancelledAt   DateTime?
+  notes         String?
+  createdAt     DateTime  @default(now())
+
+  items    SaleItem[]
+  payments SalesPayment[]
+  returns  SalesReturn[]
+
+  @@index([createdAt])
+  @@map("sales")
+}
+
+model SaleItem {
+  id            Int     @id @default(autoincrement())
+  saleId        Int
+  sale          Sale    @relation(fields: [saleId], references: [id])
+  productId     Int
+  product       Product @relation(fields: [productId], references: [id])
+  quantity      Float
+  unitPrice     Float
+  costSnapshot  Float // تكلفة الوحدة وقت البيع — لا تتغير لاحقًا
+  discount      Float   @default(0)
+  lineTotal     Float
+  netUnitPrice  Float // صافي إيراد الوحدة بعد كل الخصومات وقبل الضريبة
+  returnedQty   Float   @default(0)
+  // بيع بالعبوة: quantity و unitPrice بالقطعة دائمًا، وهذه للعرض والإرجاع لنفس المكان
+  packageId     Int?
+  packName      String?
+  packSize      Float?
+  packs         Float?
+  location      String  @default("SHOP")
+
+  returnItems SalesReturnItem[]
+
+  @@map("sale_items")
+}
+
+model SalesPayment {
+  id              Int           @id @default(autoincrement())
+  saleId          Int
+  sale            Sale          @relation(fields: [saleId], references: [id])
+  paymentMethodId Int
+  paymentMethod   PaymentMethod @relation(fields: [paymentMethodId], references: [id])
+  amount          Float
+  cashboxId       Int
+  paidAt          DateTime      @default(now())
+
+  @@map("sales_payments")
+}
+
+model SalesReturn {
+  id           Int               @id @default(autoincrement())
+  returnNumber String            @unique
+  saleId       Int
+  sale         Sale              @relation(fields: [saleId], references: [id])
+  userId       Int
+  reason       String
+  status       String            @default("APPROVED")
+  refundMethod String // CASH | CREDIT
+  totalRefund  Float
+  createdAt    DateTime          @default(now())
+  items        SalesReturnItem[]
+
+  @@map("sales_returns")
+}
+
+model SalesReturnItem {
+  id           Int         @id @default(autoincrement())
+  returnId     Int
+  salesReturn  SalesReturn @relation(fields: [returnId], references: [id])
+  saleItemId   Int
+  saleItem     SaleItem    @relation(fields: [saleItemId], references: [id])
+  quantity     Float
+  refundAmount Float
+  revenueAmount Float // الإيراد المعكوس قبل الضريبة
+  costAmount   Float
+
+  @@map("sales_return_items")
+}
+
+// ───────────── الموردون والمشتريات ─────────────
+
+model Supplier {
+  id        Int      @id @default(autoincrement())
+  name      String
+  phone     String?
+  address   String?
+  notes     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  purchases    Purchase[]
+  payments     SupplierPayment[]
+  prices       SupplierProductPrice[]
+  transactions SupplierTransaction[]
+
+  @@map("suppliers")
+}
+
+model Purchase {
+  id             Int       @id @default(autoincrement())
+  internalNumber String    @unique
+  supplierId     Int
+  supplier       Supplier  @relation(fields: [supplierId], references: [id])
+  invoiceNumber  String? // رقم فاتورة المورد
+  total          Float // بعد الخصم
+  discount       Float     @default(0) // خصم المورد على الفاتورة كلها — يُوزَّع على تكلفة الأصناف
+  clientRef      String?   @unique // منع تكرار الفاتورة لو الموبايل أعاد الإرسال
+  paid           Float     @default(0)
+  plannedPaid    Float     @default(0)
+  paymentMethodId Int?
+  status         String    @default("DRAFT") // DRAFT | REVIEW (استلمها العامل وبانتظار أسعار المالك) | RECEIVED | CANCELLED
+  notes          String?
+  userId         Int
+  receivedBy     Int?
+  receivedAt     DateTime?
+  createdAt      DateTime  @default(now())
+
+  items   PurchaseItem[]
+  returns PurchaseReturn[]
+
+  @@map("purchases")
+}
+
+model PurchaseItem {
+  id          Int      @id @default(autoincrement())
+  purchaseId  Int
+  purchase    Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  productId   Int
+  product     Product  @relation(fields: [productId], references: [id])
+  quantity    Float // بالقطعة دائمًا
+  unitCost    Float // تكلفة القطعة قبل خصم الفاتورة
+  lineTotal   Float
+  returnedQty Float    @default(0)
+  packSize    Float? // لو المندوب كاتبها بالكرتونة
+  packs       Float?
+  packName    String?
+  toWarehousePacks Float @default(0) // كم عبوة (بحجم whPackSize) دخلت المخزن — والباقي قطع في المحل
+  whPackSize  Float? // حجم التخزين في المخزن: حجم الكرتونة، أو 1 = قطع فكة، أو تجميع القطع في عبوات (مثلًا نص دستة 6)
+
+  returnItems PurchaseReturnItem[]
+
+  @@map("purchase_items")
+}
+
+model PurchaseReturn {
+  id           Int                  @id @default(autoincrement())
+  returnNumber String               @unique
+  purchaseId   Int
+  purchase     Purchase             @relation(fields: [purchaseId], references: [id])
+  userId       Int
+  reason       String
+  refundMethod String // CREDIT | CASH
+  total        Float
+  createdAt    DateTime             @default(now())
+  items        PurchaseReturnItem[]
+
+  @@map("purchase_returns")
+}
+
+model PurchaseReturnItem {
+  id             Int            @id @default(autoincrement())
+  returnId       Int
+  purchaseReturn PurchaseReturn @relation(fields: [returnId], references: [id])
+  purchaseItemId Int
+  purchaseItem   PurchaseItem   @relation(fields: [purchaseItemId], references: [id])
+  quantity       Float
+  amount         Float
+
+  @@map("purchase_return_items")
+}
+
+model SupplierPayment {
+  id              Int      @id @default(autoincrement())
+  supplierId      Int
+  supplier        Supplier @relation(fields: [supplierId], references: [id])
+  purchaseId      Int?
+  amount          Float
+  paymentMethodId Int
+  cashboxId       Int
+  userId          Int
+  note            String?
+  paidAt          DateTime @default(now())
+
+  @@map("supplier_payments")
+}
+
+model SupplierProductPrice {
+  id         Int      @id @default(autoincrement())
+  supplierId Int
+  supplier   Supplier @relation(fields: [supplierId], references: [id])
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id])
+  price      Float
+  source     String   @default("PURCHASE") // PURCHASE | QUOTE
+  notes      String?
+  recordedAt DateTime @default(now())
+
+  @@index([productId, supplierId])
+  @@map("supplier_product_prices")
+}
+
+model SupplierTransaction {
+  id            Int      @id @default(autoincrement())
+  supplierId    Int
+  supplier      Supplier @relation(fields: [supplierId], references: [id])
+  type          String // OPENING | PURCHASE | PAYMENT | RETURN | REFUND
+  amount        Float // موجب = يزيد مستحقات المورد
+  referenceType String?
+  referenceId   Int?
+  userId        Int?
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([supplierId, createdAt])
+  @@map("supplier_transactions")
+}
+
+// ───────────── العملاء والديون ─────────────
+
+model Customer {
+  id          Int      @id @default(autoincrement())
+  name        String
+  phone       String?
+  address     String?
+  notes       String?
+  creditEnabled Boolean @default(false) // البيع الآجل مسموح لهذا العميل؟
+  creditLimit Float    @default(0) // 0 = بدون حد
+  isWholesale Boolean  @default(false) // زبون جملة: ياخد سعر الجملة تلقائيًا في الكاشير
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  sales        Sale[]
+  transactions CustomerTransaction[]
+  payments     CustomerPayment[]
+
+  @@map("customers")
+}
+
+model CustomerTransaction {
+  id            Int      @id @default(autoincrement())
+  customerId    Int
+  customer      Customer @relation(fields: [customerId], references: [id])
+  type          String // OPENING | SALE_CREDIT | PAYMENT | RETURN | SALE_CANCEL
+  amount        Float // موجب = يزيد مديونية العميل
+  referenceType String?
+  referenceId   Int?
+  userId        Int?
+  note          String?
+  createdAt     DateTime @default(now())
+
+  @@index([customerId, createdAt])
+  @@map("customer_transactions")
+}
+
+model CustomerPayment {
+  id              Int      @id @default(autoincrement())
+  customerId      Int
+  customer        Customer @relation(fields: [customerId], references: [id])
+  amount          Float
+  paymentMethodId Int
+  cashboxId       Int
+  userId          Int
+  note            String?
+  paidAt          DateTime @default(now())
+
+  @@map("customer_payments")
+}
+
+// ───────────── الخزينة والمصروفات ─────────────
+
+model Cashbox {
+  id             Int             @id @default(autoincrement())
+  name           String
+  isCash         Boolean         @default(true)
+  isActive       Boolean         @default(true)
+  paymentMethods PaymentMethod[]
+  transactions   CashTransaction[]
+
+  @@map("cashboxes")
+}
+
+model PaymentMethod {
+  id        Int            @id @default(autoincrement())
+  name      String
+  code      String         @unique
+  cashboxId Int
+  cashbox   Cashbox        @relation(fields: [cashboxId], references: [id])
+  isActive  Boolean        @default(true)
+  payments  SalesPayment[]
+
+  @@map("payment_methods")
+}
+
+model CashTransaction {
+  id              Int      @id @default(autoincrement())
+  cashboxId       Int
+  cashbox         Cashbox  @relation(fields: [cashboxId], references: [id])
+  transactionType String // OPENING | SALE | SALE_RETURN | SALE_CANCEL | CUSTOMER_PAYMENT | SUPPLIER_PAYMENT | SUPPLIER_REFUND | EXPENSE | EXPENSE_VOID | WITHDRAWAL | DEPOSIT | TRANSFER_IN | TRANSFER_OUT | CLOSING_DIFF
+  amount          Float // موجب = داخل للخزينة، سالب = خارج
+  referenceType   String?
+  referenceId     Int?
+  userId          Int?
+  note            String?
+  createdAt       DateTime @default(now())
+
+  @@index([cashboxId, createdAt])
+  @@map("cash_transactions")
+}
+
+model ExpenseCategory {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  expenses Expense[]
+
+  @@map("expense_categories")
+}
+
+model Expense {
+  id          Int             @id @default(autoincrement())
+  categoryId  Int
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
+  amount      Float
+  description String
+  cashboxId   Int
+  paymentMethodId Int?
+  userId      Int
+  isVoided    Boolean         @default(false)
+  voidReason  String?
+  voidedBy    Int?
+  createdAt   DateTime        @default(now())
+
+  @@index([createdAt])
+  @@map("expenses")
+}
+
+// إغلاق اليوم / جلسات الخزينة
+model CashSession {
+  id             Int      @id @default(autoincrement())
+  cashboxId      Int
+  userId         Int
+  openingAmount  Float
+  totalIn        Float
+  totalOut       Float
+  expectedAmount Float
+  closingAmount  Float
+  difference     Float
+  diffReason     String?
+  salesCount     Int      @default(0)
+  salesTotal     Float    @default(0)
+  openedAt       DateTime
+  closedAt       DateTime @default(now())
+
+  @@map("cash_sessions")
+}
+
+// ───────────── الإعدادات والتنبيهات ─────────────
+
+model Setting {
+  id           Int    @id @default(autoincrement())
+  settingKey   String @unique
+  settingValue String
+
+  @@map("settings")
+}
+
+model Counter {
+  name  String @id
+  value Int    @default(0)
+
+  @@map("counters")
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  type      String // LOW_STOCK | EXPIRY | APPROVAL | BACKUP
+  title     String
+  message   String
+  audience  String   @default("all") // all | owner
+  entityType String?
+  entityId  Int?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@map("notifications")
+}
+
+model BackupLog {
+  id              Int      @id @default(autoincrement())
+  backupDate      DateTime @default(now())
+  status          String // SUCCESS | FAILED
+  storageLocation String
+  fileName        String?
+  sizeBytes       Int?
+  message         String?
+
+  @@map("backup_logs")
+}
+
+// ───────────── قراءة فاتورة المندوب بالذكاء الاصطناعي (المرحلة 6د) ─────────────
+// كل محاولة قراءة: الصور + رد الموديل + النتيجة بعد الفحص والمطابقة. لا تغيّر أي مخزون — المالك يراجع ويؤكد.
+model InvoiceScan {
+  id         Int      @id @default(autoincrement())
+  status     String   @default("PROCESSING") // PROCESSING | DONE | FAILED | USED
+  supplierId Int?
+  pages      String // JSON: أسماء ملفات الصور
+  provider   String?
+  model      String?
+  result     String? // JSON بعد الفحص والمطابقة
+  raw        String? // رد الموديل كما هو (للمراجعة)
+  error      String?
+  ms         Int?
+  purchaseId Int?
+  userId     Int
+  createdAt  DateTime @default(now())
+
+  @@map("invoice_scans")
+}
+
+// ذاكرة المورد: الاسم كما يكتبه المندوب → المنتج عندك وحجم الكرتونة
+model SupplierItemMap {
+  id         Int      @id @default(autoincrement())
+  supplierId Int
+  nameKey    String // الاسم بعد التوحيد
+  rawName    String
+  productId  Int
+  packSize   Float?
+  packName   String?
+  uses       Int      @default(1)
+  updatedAt  DateTime @default(now())
+
+  @@unique([supplierId, nameKey])
+  @@map("supplier_item_map")
+}
+
+// أسرار البرنامج (مفاتيح الذكاء الاصطناعي) — مشفرة، لا تظهر في الإعدادات ولا في النسخ الاحتياطي
+model AppSecret {
+  key       String   @id
+  value     String
+  updatedAt DateTime @default(now())
+
+  @@map("app_secrets")
+}

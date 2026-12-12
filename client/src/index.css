@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Cairo", "Segoe UI", Tahoma, sans-serif;
+  --color-brand-50: #f0fdf4;
+  --color-brand-100: #dcfce7;
+  --color-brand-200: #bbf7d0;
+  --color-brand-500: #16a34a;
+  --color-brand-600: #15803d;
+  --color-brand-700: #166534;
+  --color-brand-800: #14532d;
+  --color-brand-900: #0f3d22;
+}
+
+html,
+body {
+  background: #f4f6f5;
+  color: #1f2937;
+  font-family: var(--font-sans);
+}
+
+/* أرقام بعرض ثابت لمحاذاة الأعمدة المالية */
+.num {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+  display: inline-block;
+}
+
+.tbl {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.9rem;
+}
+.tbl th {
+  background: #f8faf9;
+  color: #4b5563;
+  font-weight: 600;
+  text-align: start;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #e5e7eb;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.tbl td {
+  padding: 0.55rem 0.75rem;
+  border-bottom: 1px solid #f0f2f1;
+  vertical-align: middle;
+}
+.tbl tbody tr:hover td {
+  background: #f8fbf9;
+}
+.tbl tfoot td {
+  font-weight: 700;
+  background: #f8faf9;
+  border-top: 2px solid #e5e7eb;
+}
+
+input[type="number"]::-webkit-inner-spin-button {
+  opacity: 0.4;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+  .print-full {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    box-shadow: none !important;
+  }
+}
+
+/* واجهة الموبايل */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+.pt-safe { padding-top: env(safe-area-inset-top); }
+@keyframes scanline { 0%, 100% { top: 8%; } 50% { top: 88%; } }
