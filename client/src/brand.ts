@@ -8,7 +8,7 @@ export const BRAND = {
     fullName: 'عبدالرحمن تامر محمد عبدالرحمن',
     displayName: 'عبدالرحمن_تامر',
     title: 'Software Solutions Developer',
-    instagram: 'bdlrahmntmr12',
+    instagram: 'bdlrhmntmr12',
   },
 };
 
