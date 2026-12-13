@@ -46,7 +46,7 @@ scripts/  demo.mjs — creates the temporary demo database and starts the app
 
 ## 👤 Author
 **Abdulrahman Tamer** — Software Solutions Developer
-Instagram: [@bdlrahmntmr12](https://instagram.com/bdlrahmntmr12)
+Instagram: [@bdlrhmntmr12](https://www.instagram.com/bdlrhmntmr12/)
 
 ## 📄 License
 All rights reserved — demo / portfolio use only. See [LICENSE.txt](LICENSE.txt).
